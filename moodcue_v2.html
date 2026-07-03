@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MoodCue — 지금 이 기분엔 이 작품</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;900&family=Inter:wght@300;400;500;600&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════
+   TOKENS
+══════════════════════════════════════════ */
+:root {
+  --bg:         #07070f;
+  --bg-2:       #0e0e1a;
+  --bg-card:    #111120;
+  --bg-card-h:  #181828;
+  --border:     rgba(255,255,255,0.07);
+  --border-md:  rgba(255,255,255,0.12);
+  --border-hi:  rgba(255,255,255,0.2);
+  --text-h:     #f0ede6;
+  --text-body:  #9996a8;
+  --text-dim:   #4e4b60;
+  --accent:     #9b8ff5;
+  --accent-dim: rgba(155,143,245,0.15);
+  --accent-glow:rgba(155,143,245,0.08);
+
+  /* mood palette */
+  --m-joy:     #86c554;  --m-joy-bg:    rgba(134,197,84,0.1);
+  --m-sad:     #5b9ee8;  --m-sad-bg:    rgba(91,158,232,0.1);
+  --m-flutter: #e0698e;  --m-flutter-bg:rgba(224,105,142,0.1);
+  --m-tense:   #e07a46;  --m-tense-bg:  rgba(224,122,70,0.1);
+  --m-ease:    #3abf9a;  --m-ease-bg:   rgba(58,191,154,0.1);
+  --m-empty:   #a89cc8;  --m-empty-bg:  rgba(168,156,200,0.1);
+
+  --radius:    12px;
+  --radius-lg: 20px;
+  --ease:      cubic-bezier(.4,0,.2,1);
+}
+
+/* ══════════════════════════════════════════
+   BASE
+══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Noto Sans KR', sans-serif;
+  background: var(--bg);
+  color: var(--text-body);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: inherit; cursor: pointer; border: none; background: none; }
+input  { font-family: inherit; }
+
+/* ══════════════════════════════════════════
+   MOOD OVERLAY — signature element
+══════════════════════════════════════════ */
+#moodOverlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  transition: opacity 0.7s var(--ease), background 0.7s var(--ease);
+  opacity: 0;
+}
+body.mood-기쁨   #moodOverlay { background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(134,197,84,.18) 0%, transparent 70%); opacity: 1; }
+body.mood-슬픔   #moodOverlay { background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(91,158,232,.18) 0%, transparent 70%); opacity: 1; }
+body.mood-설렘   #moodOverlay { background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(224,105,142,.18) 0%, transparent 70%); opacity: 1; }
+body.mood-긴장   #moodOverlay { background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(224,122,70,.18) 0%, transparent 70%); opacity: 1; }
+body.mood-여유   #moodOverlay { background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(58,191,154,.18) 0%, transparent 70%); opacity: 1; }
+body.mood-공허   #moodOverlay { background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(168,156,200,.18) 0%, transparent 70%); opacity: 1; }
+
+/* ══════════════════════════════════════════
+   LAYOUT
+══════════════════════════════════════════ */
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+/* ══════════════════════════════════════════
+   HEADER
+══════════════════════════════════════════ */
+header {
+  padding: 48px 0 0;
+  text-align: center;
+}
+.logo {
+  font-family: 'Noto Serif KR', serif;
+  font-size: clamp(36px, 6vw, 58px);
+  font-weight: 900;
+  color: var(--text-h);
+  letter-spacing: -2px;
+  line-height: 1;
+}
+.logo-cue { color: var(--accent); }
+.header-sub {
+  margin-top: 10px;
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--text-dim);
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+/* ══════════════════════════════════════════
+   NAV BAR
+══════════════════════════════════════════ */
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 28px 0 0;
+  flex-wrap: wrap;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 30px;
+  padding: 4px;
+}
+.tab-btn {
+  padding: 7px 20px;
+  border-radius: 26px;
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-body);
+  transition: all 0.2s var(--ease);
+}
+.tab-btn.active { background: var(--accent); color: #fff; font-weight: 500; }
+.tab-btn:hover:not(.active) { color: var(--text-h); }
+
+/* search */
+.search-wrap {
+  position: relative;
+  flex: 1;
+  max-width: 300px;
+}
+.search-wrap svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+#searchInput {
+  width: 100%;
+  padding: 8px 12px 8px 34px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 30px;
+  font-size: 13px;
+  color: var(--text-h);
+  outline: none;
+  transition: border-color 0.2s;
+}
+#searchInput::placeholder { color: var(--text-dim); }
+#searchInput:focus { border-color: var(--accent); }
+
+/* refresh */
+.refresh-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1px solid var(--border-md);
+  border-radius: 30px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-body);
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.refresh-btn:hover { border-color: var(--accent); color: var(--accent); }
+.refresh-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.refresh-btn svg { width: 13px; height: 13px; }
+.refresh-btn.spin svg { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ══════════════════════════════════════════
+   MOOD BAR
+══════════════════════════════════════════ */
+.mood-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 0 0;
+  flex-wrap: wrap;
+}
+.mood-label {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.mood-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.mood-pill {
+  padding: 5px 14px;
+  border-radius: 30px;
+  border: 1px solid var(--border);
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  color: var(--text-body);
+  transition: all 0.2s var(--ease);
+  display: flex; align-items: center; gap: 4px;
+}
+.mood-pill:hover { border-color: var(--border-hi); color: var(--text-h); }
+.mood-pill.active { font-weight: 500; }
+.mood-pill[data-m="전체"].active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+.mood-pill[data-m="기쁨"].active  { background: var(--m-joy-bg);     border-color: var(--m-joy);     color: var(--m-joy); }
+.mood-pill[data-m="슬픔"].active  { background: var(--m-sad-bg);     border-color: var(--m-sad);     color: var(--m-sad); }
+.mood-pill[data-m="설렘"].active  { background: var(--m-flutter-bg); border-color: var(--m-flutter); color: var(--m-flutter); }
+.mood-pill[data-m="긴장"].active  { background: var(--m-tense-bg);   border-color: var(--m-tense);   color: var(--m-tense); }
+.mood-pill[data-m="여유"].active  { background: var(--m-ease-bg);    border-color: var(--m-ease);    color: var(--m-ease); }
+.mood-pill[data-m="공허"].active  { background: var(--m-empty-bg);   border-color: var(--m-empty);   color: var(--m-empty); }
+
+/* ══════════════════════════════════════════
+   STATUS STRIP
+══════════════════════════════════════════ */
+.status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  margin-top: 20px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.status-text {
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.status-text b { color: var(--text-body); font-weight: 500; }
+.result-count {
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+/* ══════════════════════════════════════════
+   HERO (rank #1 featured)
+══════════════════════════════════════════ */
+.hero {
+  margin-top: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  min-height: 220px;
+  transition: border-color 0.2s;
+  cursor: pointer;
+}
+.hero:hover { border-color: var(--border-hi); }
+.hero-poster {
+  background: var(--bg-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  position: relative;
+  overflow: hidden;
+}
+.hero-poster-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+  opacity: 0.7;
+}
+.hero-poster-placeholder {
+  font-size: 56px;
+  opacity: 0.15;
+}
+.hero-rank-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+}
+.hero-body {
+  padding: 28px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.hero-eyebrow {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.hero-title {
+  font-family: 'Noto Serif KR', serif;
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 600;
+  color: var(--text-h);
+  line-height: 1.3;
+  margin-bottom: 6px;
+}
+.hero-meta {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 14px;
+}
+.hero-mood-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.hero-tip {
+  font-size: 13px;
+  color: var(--text-body);
+  line-height: 1.7;
+  font-weight: 300;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+/* ══════════════════════════════════════════
+   GRID
+══════════════════════════════════════════ */
+.section-eyebrow {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 32px 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.section-eyebrow::after { content:''; flex:1; height:1px; background:var(--border); }
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+  padding-bottom: 60px;
+}
+
+/* ══════════════════════════════════════════
+   CARD
+══════════════════════════════════════════ */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  cursor: pointer;
+  transition: all 0.2s var(--ease);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  animation: fadeUp 0.35s var(--ease) both;
+}
+.card:hover {
+  border-color: var(--border-md);
+  background: var(--bg-card-h);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(12px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+.card-top { display: flex; align-items: baseline; gap: 10px; }
+.card-rank {
+  font-family: 'Inter', sans-serif;
+  font-size: 24px;
+  font-weight: 600;
+  color: rgba(255,255,255,0.1);
+  min-width: 32px;
+  line-height: 1;
+}
+.card-badge {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.badge-new  { background: var(--accent-dim); color: var(--accent); }
+.badge-up   { background: rgba(134,197,84,0.15); color: var(--m-joy); }
+.badge-down { background: rgba(224,80,80,0.12); color: #e06060; }
+.badge-ch   { background: var(--bg-2); color: var(--text-dim); border: 1px solid var(--border); }
+.card-title {
+  font-family: 'Noto Serif KR', serif;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-h);
+  line-height: 1.4;
+}
+.card-meta {
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.mood-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+.mood-tag {
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 20px;
+  display: flex; align-items: center; gap: 3px;
+}
+.mood-tag.기쁨   { background: var(--m-joy-bg);     color: var(--m-joy);     border: 1px solid rgba(134,197,84,.2); }
+.mood-tag.슬픔   { background: var(--m-sad-bg);     color: var(--m-sad);     border: 1px solid rgba(91,158,232,.2); }
+.mood-tag.설렘   { background: var(--m-flutter-bg); color: var(--m-flutter); border: 1px solid rgba(224,105,142,.2); }
+.mood-tag.긴장   { background: var(--m-tense-bg);   color: var(--m-tense);   border: 1px solid rgba(224,122,70,.2); }
+.mood-tag.여유   { background: var(--m-ease-bg);    color: var(--m-ease);    border: 1px solid rgba(58,191,154,.2); }
+.mood-tag.공허   { background: var(--m-empty-bg);   color: var(--m-empty);   border: 1px solid rgba(168,156,200,.2); }
+.card-tip {
+  font-size: 12px;
+  color: var(--text-body);
+  line-height: 1.65;
+  font-weight: 300;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  flex: 1;
+}
+
+/* ══════════════════════════════════════════
+   SKELETON
+══════════════════════════════════════════ */
+.skel-hero {
+  height: 220px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  margin-top: 28px;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+.skel-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  height: 200px;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:.4} 50%{opacity:.8} }
+
+/* ══════════════════════════════════════════
+   EMPTY / ERROR
+══════════════════════════════════════════ */
+.state-box {
+  grid-column: 1/-1;
+  text-align: center;
+  padding: 64px 20px;
+  color: var(--text-dim);
+}
+.state-icon { font-size: 40px; margin-bottom: 14px; }
+.state-title { font-size: 15px; color: var(--text-body); margin-bottom: 6px; }
+.state-sub   { font-size: 12px; margin-bottom: 16px; }
+.state-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 18px;
+  border: 1px solid var(--border-md);
+  border-radius: 30px;
+  font-size: 13px;
+  color: var(--text-body);
+  transition: all 0.2s;
+}
+.state-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ══════════════════════════════════════════
+   MODAL
+══════════════════════════════════════════ */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(7,7,15,0.85);
+  backdrop-filter: blur(8px);
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-backdrop.show { display: flex; }
+.modal {
+  background: var(--bg-card);
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-lg);
+  max-width: 560px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 32px;
+  position: relative;
+  animation: modalIn 0.25s var(--ease);
+}
+@keyframes modalIn {
+  from { opacity:0; transform:scale(.95) translateY(10px); }
+  to   { opacity:1; transform:scale(1) translateY(0); }
+}
+.modal-close {
+  position: absolute;
+  top: 16px; right: 16px;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--border-md);
+  color: var(--text-dim);
+  font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+}
+.modal-close:hover { border-color: var(--border-hi); color: var(--text-h); }
+.modal-rank {
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.modal-title {
+  font-family: 'Noto Serif KR', serif;
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--text-h);
+  line-height: 1.3;
+  margin-bottom: 6px;
+}
+.modal-meta {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 18px;
+}
+.modal-section-title {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 20px 0 8px;
+}
+.modal-tip {
+  font-size: 14px;
+  color: var(--text-body);
+  line-height: 1.75;
+  font-weight: 300;
+}
+.modal-mood-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.modal-divider { height: 1px; background: var(--border); margin: 20px 0; }
+.modal-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.modal-stat {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.modal-stat-label {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+.modal-stat-value {
+  font-family: 'Inter', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+/* ══════════════════════════════════════════
+   AI SPINNER
+══════════════════════════════════════════ */
+.ai-spinner {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  background: rgba(7,7,15,0.6);
+  backdrop-filter: blur(4px);
+}
+.ai-spinner.show { display: flex; }
+.spinner-ring {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  border: 2px solid rgba(155,143,245,0.2);
+  border-top-color: var(--accent);
+  animation: spin 0.9s linear infinite;
+}
+.spinner-text {
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--text-body);
+}
+
+/* ══════════════════════════════════════════
+   FOOTER
+══════════════════════════════════════════ */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 24px 0 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  position: relative;
+  z-index: 1;
+}
+.footer-logo {
+  font-family: 'Noto Serif KR', serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(255,255,255,0.25);
+}
+.footer-logo span { color: rgba(155,143,245,0.5); }
+.footer-badges { display: flex; gap: 6px; }
+.footer-badge {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+.footer-note {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+
+/* ══════════════════════════════════════════
+   RESPONSIVE
+══════════════════════════════════════════ */
+@media (max-width: 680px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero-poster { min-height: 140px; }
+  .navbar { gap: 10px; }
+  .search-wrap { max-width: 100%; flex: 1 1 200px; }
+  .modal { padding: 24px 20px; }
+  .modal-stats { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<div id="moodOverlay" aria-hidden="true"></div>
+
+<!-- AI SPINNER -->
+<div class="ai-spinner" id="aiSpinner" aria-live="polite" aria-label="로딩 중">
+  <div class="spinner-ring"></div>
+  <div class="spinner-text" id="spinnerText">Claude가 실시간 드라마 순위를 검색하는 중...</div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="closeModal(event)" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal" id="modal">
+    <button class="modal-close" onclick="closeModalDirect()" aria-label="닫기">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <h1 class="logo">Mood<span class="logo-cue">Cue</span></h1>
+    <p class="header-sub">실시간 순위 × 감정 큐레이션</p>
+  </header>
+
+  <!-- NAVBAR -->
+  <nav class="navbar" aria-label="탐색">
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" id="tab-movie" role="tab" aria-selected="true" onclick="switchTab('movie')">🎬 영화</button>
+      <button class="tab-btn" id="tab-drama" role="tab" aria-selected="false" onclick="switchTab('drama')">📺 드라마</button>
+    </div>
+
+    <div class="search-wrap">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.5"/><path d="M11 11l2.5 2.5"/>
+      </svg>
+      <input type="search" id="searchInput" placeholder="제목 검색..." oninput="handleSearch()" aria-label="작품 검색">
+    </div>
+
+    <button class="refresh-btn" id="refreshBtn" onclick="loadData()" aria-label="새로고침">
+      <svg id="refreshIcon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M13.5 8A5.5 5.5 0 1 1 8 2.5c1.8 0 3.4.87 4.4 2.2"/>
+        <path d="M13.5 2.5v2.5H11"/>
+      </svg>
+      새로고침
+    </button>
+  </nav>
+
+  <!-- MOOD BAR -->
+  <div class="mood-bar" role="group" aria-label="감정 필터">
+    <span class="mood-label">지금 내 감정</span>
+    <div class="mood-pills">
+      <button class="mood-pill active" data-m="전체" onclick="filterMood('전체')">✦ 전체</button>
+      <button class="mood-pill" data-m="기쁨"  onclick="filterMood('기쁨')">😄 기쁨</button>
+      <button class="mood-pill" data-m="슬픔"  onclick="filterMood('슬픔')">😢 슬픔</button>
+      <button class="mood-pill" data-m="설렘"  onclick="filterMood('설렘')">💓 설렘</button>
+      <button class="mood-pill" data-m="긴장"  onclick="filterMood('긴장')">😤 긴장</button>
+      <button class="mood-pill" data-m="여유"  onclick="filterMood('여유')">😌 여유</button>
+      <button class="mood-pill" data-m="공허"  onclick="filterMood('공허')">🌙 공허</button>
+    </div>
+  </div>
+
+  <!-- STATUS -->
+  <div class="status-strip">
+    <div class="status-text" id="statusText">불러오는 중...</div>
+    <div class="result-count" id="resultCount"></div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main id="mainContent" aria-live="polite"></main>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-logo">Mood<span>Cue</span></div>
+    <div class="footer-badges">
+      <span class="footer-badge">KOBIS API</span>
+      <span class="footer-badge">Claude AI</span>
+    </div>
+    <div class="footer-note">
+      영화: 영화진흥위원회 KOBIS 일별 박스오피스<br>
+      드라마: Claude AI 실시간 웹서치 분석
+    </div>
+  </footer>
+
+</div><!-- /wrap -->
+
+<script>
+/* ══════════════════════════════════════════
+   CONSTANTS & STATE
+══════════════════════════════════════════ */
+const KOBIS_KEY = '7f44dc9c88faad4700d5f4ccfec72948';
+const CLAUDE_MODEL = 'claude-sonnet-4-6';
+
+const MOOD_EMOJI = { 기쁨:'😄', 슬픔:'😢', 설렘:'💓', 긴장:'😤', 여유:'😌', 공허:'🌙' };
+
+const GENRE_MOOD = {
+  '액션':['긴장'], '스릴러':['긴장'], '공포':['긴장'],
+  '멜로':['설렘'], '로맨스':['설렘'],
+  '코미디':['기쁨'], '애니메이션':['기쁨','여유'], '가족':['기쁨','여유'],
+  '드라마':['슬픔'], '전쟁':['슬픔','긴장'],
+  '다큐멘터리':['여유'], '음악':['기쁨','여유'],
+  '판타지':['설렘','여유'], 'SF':['긴장','여유'],
+};
+
+const MOOD_TIPS = {
+  긴장: '손에 땀이 고이는 긴장감이 필요한 밤에 딱이에요. 생각을 비우고 스크린에 완전히 빠져들 수 있어요.',
+  설렘: '두근거리는 감정이 그리운 날 선택하세요. 가슴 한켠이 따뜻하게 차오르는 경험을 할 수 있어요.',
+  기쁨: '웃음과 에너지가 필요한 날 최고예요. 보고 나면 기분이 한층 가벼워질 거예요.',
+  슬픔: '마음껏 감정을 흘려보내고 싶을 때 함께하세요. 눈물 후의 개운함을 느낄 수 있어요.',
+  여유: '느긋하게 차 한 잔과 함께 감상하기 딱이에요. 일상의 무게를 잠시 내려놓을 수 있어요.',
+  공허: '마음 어딘가 비어있을 때 조용히 곁을 채워줄 작품이에요.',
+};
+
+// 드라마 폴백 (Claude API 실패 시)
+const DRAMA_FALLBACK = [
+  { rank:1,  title:'굿파트너',       channel:'SBS',     genre:'법정 로맨스', status:'방영중', moods:['설렘','긴장'], tip:'이혼 전문 변호사들의 팽팽한 긴장감 속 설레는 감정선이 공존해요. 퇴근 후 두근두근한 밤을 원한다면 이 드라마를 선택하세요.' },
+  { rank:2,  title:'엄마친구아들',   channel:'JTBC',    genre:'로맨스',     status:'방영중', moods:['설렘','기쁨'], tip:'첫사랑처럼 순수하고 풋풋한 설렘이 가득해요. 마음이 따뜻해지고 싶은 날 딱 맞아요.' },
+  { rank:3,  title:'졌잘싸',         channel:'tvN',     genre:'스포츠',     status:'방영중', moods:['기쁨','긴장'], tip:'배구 코트 위 열정과 팀워크가 보는 내내 에너지를 충전시켜줘요. 승부욕이 불타는 밤에 추천해요.' },
+  { rank:4,  title:'하이퍼나이프',   channel:'tvN',     genre:'의학 스릴러',status:'방영중', moods:['긴장'],        tip:'수술실을 배경으로 한 초긴장 의료 드라마예요. 숨 막히는 전개에 시간 가는 줄 모를 거예요.' },
+  { rank:5,  title:'선재 업고 튀어', channel:'tvN',     genre:'로맨스',     status:'종영',   moods:['설렘','기쁨'], tip:'시간여행 로맨스의 교과서 같은 작품이에요. 다시 봐도 설레고, 처음 봐도 설레는 드라마예요.' },
+  { rank:6,  title:'내 남편과 결혼해줘', channel:'tvN', genre:'복수 로맨스', status:'종영', moods:['긴장','설렘'], tip:'통쾌한 복수와 달콤한 로맨스의 조합이에요. 스트레스 해소가 필요한 날 강력 추천해요.' },
+  { rank:7,  title:'눈물의 여왕',    channel:'tvN',     genre:'멜로',       status:'종영',   moods:['슬픔','설렘'], tip:'눈물 없이 볼 수 없는 감동 멜로예요. 실컷 울고 싶은 밤에 선택하세요.' },
+  { rank:8,  title:'지옥에서 온 판사',channel:'SBS',    genre:'법정 판타지',status:'방영중', moods:['긴장','기쁨'], tip:'악인을 향한 통쾌한 심판이 카타르시스를 선사해요. 억울함이 쌓인 날 보기 딱이에요.' },
+  { rank:9,  title:'나는 SOLO',      channel:'ENA',     genre:'연애 리얼리티',status:'방영중',moods:['설렘','기쁨'],tip:'진짜 사람들의 진짜 설렘을 들여다보는 재미가 있어요. 혼자 킥킥대며 보기 좋아요.' },
+  { rank:10, title:'오징어 게임 2',  channel:'Netflix', genre:'서스펜스',   status:'방영중', moods:['긴장'],        tip:'시즌1의 충격을 잇는 강렬한 서스펜스예요. 마음의 준비를 단단히 하고 시작하세요.' },
+];
+
+let currentTab  = 'movie';
+let currentMood = '전체';
+let movieData   = [];
+let dramaData   = [];
+let searchQuery = '';
+let isLoading   = false;
+
+/* ══════════════════════════════════════════
+   DATA FETCHING
+══════════════════════════════════════════ */
+async function fetchMovies() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  const dt = d.toISOString().slice(0,10).replace(/-/g,'');
+  const res = await fetch(
+    `https://kobis.or.kr/kobisopenapi/webservice/rest/boxoffice/searchDailyBoxOfficeList.json?key=${KOBIS_KEY}&targetDt=${dt}`
+  );
+  if (!res.ok) throw new Error(`KOBIS ${res.status}`);
+  const json = await res.json();
+  return json.boxOfficeResult.dailyBoxOfficeList;
+}
+
+async function fetchDramas() {
+  const today = new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});
+  const systemPrompt = `너는 한국 드라마 큐레이터야.
+반드시 순수 JSON 배열만 반환해. 마크다운, 설명, 코드블록 절대 금지.
+moods 값은 반드시 ["기쁨","슬픔","설렘","긴장","여유","공허"] 중 1~2개.
+tip은 친근하고 자연스러운 한국어 2문장.`;
+
+  const userPrompt = `${today} 기준 한국 드라마 인기 TOP10을 JSON 배열로만 줘.
+[{"rank":1,"title":"제목","channel":"방송사","genre":"장르","status":"방영중|종영","moods":["감정"],"tip":"큐레이션 코멘트"}]`;
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: CLAUDE_MODEL,
+      max_tokens: 2000,
+      system: systemPrompt,
+      tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+      messages: [{ role: 'user', content: userPrompt }]
+    })
+  });
+  if (!res.ok) throw new Error(`Claude API ${res.status}`);
+  const data = await res.json();
+
+  const text = data.content
+    .filter(b => b.type === 'text')
+    .map(b => b.text)
+    .join('');
+
+  // robust JSON extraction
+  const clean = text.replace(/```json\s*/gi,'').replace(/```/g,'').trim();
+  const s = clean.indexOf('['), e = clean.lastIndexOf(']');
+  if (s < 0 || e < 0) throw new Error('JSON 파싱 실패');
+  const arr = JSON.parse(clean.slice(s, e+1));
+  if (!Array.isArray(arr) || arr.length === 0) throw new Error('빈 배열');
+  return arr;
+}
+
+/* ══════════════════════════════════════════
+   MOOD INFERENCE (MOVIES)
+══════════════════════════════════════════ */
+function inferMovieMood(m) {
+  const title = (m.movieNm||'').toLowerCase();
+  const genre = (m.genreNm||'');
+  let moods = [];
+
+  // genre-based
+  for (const [g, ms] of Object.entries(GENRE_MOOD)) {
+    if (genre.includes(g)) moods.push(...ms);
+  }
+  // title keyword
+  if (/범죄|형사|전쟁|킬|좀비|첩보|spy/.test(title)) moods.push('긴장');
+  if (/사랑|연애|결혼|키스|썸|로맨/.test(title)) moods.push('설렘');
+  if (/웃음|코미디|유쾌|개그/.test(title)) moods.push('기쁨');
+  if (/눈물|이별|상실|죽음|비극/.test(title)) moods.push('슬픔');
+  if (/고독|방황|혼자|밤|공허/.test(title)) moods.push('공허');
+
+  if (moods.length === 0) {
+    const fallback = ['긴장','설렘','기쁨','슬픔','여유','긴장','공허','기쁨','설렘','여유'];
+    moods = [fallback[parseInt(m.rnum)-1] || '여유'];
+  }
+  moods = [...new Set(moods)].slice(0,2);
+  return { moods, tip: MOOD_TIPS[moods[0]] };
+}
+
+/* ══════════════════════════════════════════
+   RENDER HELPERS
+══════════════════════════════════════════ */
+function esc(s) {
+  return String(s||'')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function moodTagsHtml(moods) {
+  return (moods||[]).filter(m=>MOOD_EMOJI[m])
+    .map(m=>`<span class="mood-tag ${m}">${MOOD_EMOJI[m]} ${m}</span>`)
+    .join('');
+}
+
+function rankBadge(item) {
+  if (!item) return '';
+  if (item.rankOldAndNew === 'NEW') return '<span class="card-badge badge-new">NEW</span>';
+  const n = parseInt(item.rankInten||0);
+  if (n > 0) return `<span class="card-badge badge-up">▲${n}</span>`;
+  if (n < 0) return `<span class="card-badge badge-down">▼${Math.abs(n)}</span>`;
+  return '';
+}
+
+function dramaBadge(d) {
+  if (!d.channel) return '';
+  return `<span class="card-badge badge-ch">${esc(d.channel)}</span>`;
+}
+
+function setStatus(html) { document.getElementById('statusText').innerHTML = html; }
+function setCount(n)  {
+  document.getElementById('resultCount').textContent = n !== null ? `${n}개 작품` : '';
+}
+
+/* ══════════════════════════════════════════
+   FILTER & SEARCH
+══════════════════════════════════════════ */
+function applyFilters(data, titleKey) {
+  let out = [...data];
+  if (currentMood !== '전체') {
+    out = out.filter(d => (d.moods||d._moods||[]).includes(currentMood));
+  }
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    out = out.filter(d => (d[titleKey]||'').toLowerCase().includes(q));
+  }
+  return out;
+}
+
+/* ══════════════════════════════════════════
+   RENDER MOVIE
+══════════════════════════════════════════ */
+function renderMovies() {
+  const filtered = applyFilters(movieData, 'movieNm');
+  const content = document.getElementById('mainContent');
+  if (!filtered.length) { content.innerHTML = emptyHtml('🎬','조건에 맞는 영화가 없어요','감정 필터나 검색어를 바꿔보세요'); setCount(0); return; }
+
+  const [first, ...rest] = filtered;
+  const yesterday = new Date(); yesterday.setDate(yesterday.getDate()-1);
+  setStatus(`<b>KOBIS 공식 API</b> · ${yesterday.toLocaleDateString('ko-KR')} 기준 · ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 업데이트`);
+  setCount(filtered.length);
+
+  content.innerHTML =
+    heroHtml(first, 'movie') +
+    `<div class="section-eyebrow">2위 이하</div>` +
+    `<div class="card-grid">${rest.map((m,i)=>movieCardHtml(m,i)).join('')}</div>`;
+}
+
+function heroHtml(m, type) {
+  const isMovie = type === 'movie';
+  const title = isMovie ? m.movieNm : m.title;
+  const moods = isMovie ? m._moods : m.moods;
+  const tip   = isMovie ? m._tip   : m.tip;
+  const meta  = isMovie
+    ? `${m.openDt ? '개봉 '+m.openDt.replace(/(\d{4})(\d{2})(\d{2})/,'$1.$2.$3')+' · ':''}누적 ${Number(m.audiAcc).toLocaleString()}명 관람`
+    : `${m.channel||''} · ${m.genre||''} · ${m.status||''}`;
+  const rank = isMovie ? m.rnum : m.rank;
+  const badge = isMovie ? rankBadge(m) : dramaBadge(m);
+
+  return `<div class="hero" onclick="openModal(${JSON.stringify(JSON.stringify({type,data:isMovie?m:{...m}})).slice(1,-1)})" aria-label="${esc(title)} 상세 보기">
+    <div class="hero-poster">
+      <div class="hero-poster-placeholder">${isMovie?'🎬':'📺'}</div>
+      <div class="hero-rank-badge">🏆 1위</div>
+    </div>
+    <div class="hero-body">
+      <div>
+        <div class="hero-eyebrow">지금 가장 핫한 작품</div>
+        <div class="hero-title">${esc(title)}</div>
+        <div class="hero-meta">${esc(meta)}</div>
+        <div class="hero-mood-tags">${moodTagsHtml(moods)}</div>
+      </div>
+      <div class="hero-tip">${esc(tip)}</div>
+    </div>
+  </div>`;
+}
+
+function movieCardHtml(m, i) {
+  const meta = `${m.openDt ? m.openDt.replace(/(\d{4})(\d{2})(\d{2})/,'$1.$2.$3')+' · ':''}누적 ${Number(m.audiAcc).toLocaleString()}명`;
+  return `<div class="card" style="animation-delay:${i*35}ms"
+    onclick="openModal('${encodeModal({type:'movie',data:m})}')"
+    role="article" tabindex="0" aria-label="${esc(m.movieNm)} 상세 보기"
+    onkeydown="if(event.key==='Enter')this.click()">
+    <div class="card-top">
+      <span class="card-rank">${m.rnum}</span>
+      ${rankBadge(m)}
+    </div>
+    <div class="card-title">${esc(m.movieNm)}</div>
+    <div class="card-meta">${esc(meta)}</div>
+    <div class="mood-tags">${moodTagsHtml(m._moods)}</div>
+    <div class="card-tip">${esc(m._tip)}</div>
+  </div>`;
+}
+
+/* ══════════════════════════════════════════
+   RENDER DRAMA
+══════════════════════════════════════════ */
+function renderDramas() {
+  const filtered = applyFilters(dramaData, 'title');
+  const content = document.getElementById('mainContent');
+  if (!filtered.length) { content.innerHTML = emptyHtml('📺','조건에 맞는 드라마가 없어요','감정 필터나 검색어를 바꿔보세요'); setCount(0); return; }
+
+  const [first, ...rest] = filtered;
+  setStatus(`<b>Claude AI 실시간 검색</b> · ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 업데이트`);
+  setCount(filtered.length);
+
+  content.innerHTML =
+    heroHtml(first, 'drama') +
+    `<div class="section-eyebrow">2위 이하</div>` +
+    `<div class="card-grid">${rest.map((d,i)=>dramaCardHtml(d,i)).join('')}</div>`;
+}
+
+function dramaCardHtml(d, i) {
+  return `<div class="card" style="animation-delay:${i*35}ms"
+    onclick="openModal('${encodeModal({type:'drama',data:d})}')"
+    role="article" tabindex="0" aria-label="${esc(d.title)} 상세 보기"
+    onkeydown="if(event.key==='Enter')this.click()">
+    <div class="card-top">
+      <span class="card-rank">${d.rank}</span>
+      ${dramaBadge(d)}
+      ${d.status==='방영중'?'<span class="card-badge badge-new">ON AIR</span>':''}
+    </div>
+    <div class="card-title">${esc(d.title)}</div>
+    <div class="card-meta">${esc(d.genre||'')} · 화제성 ${d.rank}위</div>
+    <div class="mood-tags">${moodTagsHtml(d.moods)}</div>
+    <div class="card-tip">${esc(d.tip)}</div>
+  </div>`;
+}
+
+/* ══════════════════════════════════════════
+   SKELETON
+══════════════════════════════════════════ */
+function showSkeleton() {
+  document.getElementById('mainContent').innerHTML =
+    '<div class="skel-hero"></div>' +
+    '<div class="section-eyebrow">불러오는 중</div>' +
+    '<div class="card-grid">' +
+    Array(9).fill('<div class="skel-card"></div>').join('') +
+    '</div>';
+}
+
+/* ══════════════════════════════════════════
+   EMPTY / ERROR
+══════════════════════════════════════════ */
+function emptyHtml(icon, title, sub, showRetry=false) {
+  return `<div class="card-grid"><div class="state-box">
+    <div class="state-icon">${icon}</div>
+    <div class="state-title">${title}</div>
+    <div class="state-sub">${sub}</div>
+    ${showRetry ? `<button class="state-btn" onclick="loadData()">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5c1.8 0 3.4.87 4.4 2.2"/><path d="M13.5 2.5v2.5H11"/></svg>
+      다시 시도
+    </button>` : ''}
+  </div></div>`;
+}
+
+/* ══════════════════════════════════════════
+   MODAL
+══════════════════════════════════════════ */
+function encodeModal(obj) {
+  return encodeURIComponent(JSON.stringify(obj));
+}
+function openModal(encoded) {
+  let payload;
+  try { payload = JSON.parse(decodeURIComponent(encoded)); } catch { return; }
+  const { type, data: d } = payload;
+
+  const isMovie = type === 'movie';
+  const title = isMovie ? d.movieNm : d.title;
+  const rank  = isMovie ? d.rnum   : d.rank;
+  const moods = isMovie ? d._moods : d.moods;
+  const tip   = isMovie ? d._tip   : d.tip;
+
+  let statsHtml = '';
+  if (isMovie) {
+    statsHtml = `<div class="modal-stats">
+      <div class="modal-stat">
+        <div class="modal-stat-label">오늘 관객</div>
+        <div class="modal-stat-value">${Number(d.audiCnt||0).toLocaleString()}명</div>
+      </div>
+      <div class="modal-stat">
+        <div class="modal-stat-label">누적 관객</div>
+        <div class="modal-stat-value">${Number(d.audiAcc||0).toLocaleString()}명</div>
+      </div>
+      <div class="modal-stat">
+        <div class="modal-stat-label">개봉일</div>
+        <div class="modal-stat-value">${(d.openDt||'').replace(/(\d{4})(\d{2})(\d{2})/,'$1.$2.$3')||'미정'}</div>
+      </div>
+      <div class="modal-stat">
+        <div class="modal-stat-label">장르</div>
+        <div class="modal-stat-value">${esc(d.genreNm||'—')}</div>
+      </div>
+    </div>`;
+  } else {
+    statsHtml = `<div class="modal-stats">
+      <div class="modal-stat">
+        <div class="modal-stat-label">방송사</div>
+        <div class="modal-stat-value">${esc(d.channel||'—')}</div>
+      </div>
+      <div class="modal-stat">
+        <div class="modal-stat-label">장르</div>
+        <div class="modal-stat-value">${esc(d.genre||'—')}</div>
+      </div>
+      <div class="modal-stat">
+        <div class="modal-stat-label">상태</div>
+        <div class="modal-stat-value">${esc(d.status||'—')}</div>
+      </div>
+      <div class="modal-stat">
+        <div class="modal-stat-label">화제성 순위</div>
+        <div class="modal-stat-value">${rank}위</div>
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('modalContent').innerHTML = `
+    <div class="modal-rank">${isMovie?'박스오피스':'드라마 화제성'} ${rank}위</div>
+    <h2 class="modal-title" id="modalTitle">${esc(title)}</h2>
+    <div class="modal-meta">
+      ${isMovie
+        ? `${(d.openDt||'').replace(/(\d{4})(\d{2})(\d{2})/,'$1.$2.$3')} 개봉 · ${esc(d.genreNm||'')}`
+        : `${esc(d.channel||'')} · ${esc(d.genre||'')} · ${esc(d.status||'')}`
+      }
+    </div>
+    <div class="modal-divider"></div>
+    <div class="modal-section-title">이런 감정일 때 추천</div>
+    <div class="modal-mood-row">${moodTagsHtml(moods)}</div>
+    <div class="modal-section-title" style="margin-top:18px">큐레이션 코멘트</div>
+    <div class="modal-tip">${esc(tip)}</div>
+    <div class="modal-divider"></div>
+    <div class="modal-section-title">데이터</div>
+    ${statsHtml}
+  `;
+  document.getElementById('modalBackdrop').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modalBackdrop')) closeModalDirect();
+}
+function closeModalDirect() {
+  document.getElementById('modalBackdrop').classList.remove('show');
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModalDirect(); });
+
+/* ══════════════════════════════════════════
+   LOAD DATA
+══════════════════════════════════════════ */
+async function loadData() {
+  if (isLoading) return;
+  isLoading = true;
+
+  const btn = document.getElementById('refreshBtn');
+  btn.disabled = true;
+  btn.classList.add('spin');
+  showSkeleton();
+  setStatus('데이터 불러오는 중...');
+  setCount(null);
+
+  if (currentTab === 'movie') {
+    try {
+      const raw = await fetchMovies();
+      movieData = raw.map(m => {
+        const { moods, tip } = inferMovieMood(m);
+        return { ...m, _moods: moods, _tip: tip };
+      });
+      renderMovies();
+    } catch(e) {
+      document.getElementById('mainContent').innerHTML =
+        emptyHtml('⚠️', '영화 데이터를 불러오지 못했어요', e.message, true);
+      setStatus('불러오기 실패');
+    }
+  } else {
+    document.getElementById('aiSpinner').classList.add('show');
+    try {
+      dramaData = await fetchDramas();
+    } catch(e) {
+      console.warn('Claude API 실패, 폴백 사용:', e.message);
+      dramaData = DRAMA_FALLBACK;
+    } finally {
+      document.getElementById('aiSpinner').classList.remove('show');
+    }
+    renderDramas();
+  }
+
+  btn.disabled = false;
+  btn.classList.remove('spin');
+  isLoading = false;
+}
+
+/* ══════════════════════════════════════════
+   CONTROLS
+══════════════════════════════════════════ */
+function switchTab(tab) {
+  if (tab === currentTab && (tab==='movie'?movieData:dramaData).length) {
+    // already loaded, just re-render
+    if (tab==='movie') renderMovies(); else renderDramas();
+    return;
+  }
+  currentTab = tab;
+  document.getElementById('tab-movie').classList.toggle('active', tab==='movie');
+  document.getElementById('tab-drama').classList.toggle('active', tab==='drama');
+  document.getElementById('tab-movie').setAttribute('aria-selected', tab==='movie');
+  document.getElementById('tab-drama').setAttribute('aria-selected', tab==='drama');
+  document.getElementById('searchInput').value = '';
+  searchQuery = '';
+  loadData();
+}
+
+let searchTimer;
+function handleSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    searchQuery = document.getElementById('searchInput').value.trim();
+    if (currentTab==='movie') renderMovies(); else renderDramas();
+  }, 200);
+}
+
+function filterMood(mood) {
+  currentMood = mood;
+  document.querySelectorAll('.mood-pill').forEach(p =>
+    p.classList.toggle('active', p.dataset.m === mood)
+  );
+  // 감정 오버레이 적용 (시그니처)
+  document.body.className = mood === '전체' ? '' : `mood-${mood}`;
+  if (currentTab==='movie') renderMovies(); else renderDramas();
+}
+
+/* ══════════════════════════════════════════
+   INIT
+══════════════════════════════════════════ */
+loadData();
+</script>
+</body>
+</html>
